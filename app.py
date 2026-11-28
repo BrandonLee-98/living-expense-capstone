@@ -15,18 +15,35 @@ from reportlab.pdfgen import canvas
 # 1. INITIALIZATION & CONFIGURATION
 # ==========================================
 st.set_page_config(
-    page_title="Living Expense Estimation Engine",
+    page_title="ZipCost | Living Expense Estimator",
     page_icon="🏙️",
     layout="wide"
 )
 
 st.markdown("""
     <style>
-    /* Center navigation tabs horizontally */
-    div[data-testid="stTabs"] div[data-baseweb="tab-list"] {
+    /* Center navigation tabs across full main canvas */
+    div[data-testid="stTabs"] {
+        width: 100%;
+    }
+
+    div[data-testid="stTabs"] > div:first-child {
+        width: 100%;
+        display: flex;
         justify-content: center;
+    }
+
+    div[data-testid="stTabs"] div[data-baseweb="tab-list"] {
+        width: 100% !important;
+        display: flex !important;
+        justify-content: center !important;
         flex-wrap: wrap;
-        gap: 1.25rem;
+        gap: 1.5rem;
+    }
+
+    div[data-testid="stTabs"] button[data-baseweb="tab"] {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
     }
 
     div[data-testid="stTabs"] button[data-baseweb="tab"] p {
@@ -43,6 +60,31 @@ st.markdown("""
     }
     </style>
 """, unsafe_allow_html=True)
+
+
+# ==========================================
+# 1.5. WELCOME LIGHTBOX MODAL
+# ==========================================
+@st.dialog("Welcome to ZipCost", width="large")
+def show_welcome_modal():
+    st.markdown("""
+    **ZipCost** is an AI-powered **non-mortgage living expense estimator** built for **Harris, Fort Bend, and Galveston Counties**. 
+    Home affordability goes far beyond a monthly mortgage payment—local utility tariffs, Municipal Utility District (MUD) water taxes, and coastal windstorm rules can shift household costs by hundreds of dollars every month.
+
+    #### What You Can Do with ZipCost
+    * **💰 Localized Expense Modeling:** Estimate monthly or annualized costs for groceries, electricity, water, natural gas, optional HOA dues, and mandatory TWIA coastal surcharges tailored to your home size and household profile.
+    * **🧭 Spatial Arbitrage Discovery:** Automatically scan nearby ZIP codes using Haversine proximity math to identify lower-cost neighborhoods just miles away without MUD taxes or coastal surcharges.
+    * **📈 5-Year Inflation & Risk Projections:** Compare multi-year expense growth scenarios alongside FEMA flood claim history, 100-year floodplain exposure, and local grid operators.
+    * **📄 Executive PDF Briefings:** Generate downloadable executive reports combining deterministic ML calculations with AI-synthesized takeaways.
+    """)
+    st.info("👈 **To begin:** Enter any 5-digit tri-county ZIP code in the left sidebar (or pick a quick-start sample ZIP on the main screen).")
+    if st.button("Launch ZipCost Estimator", type="primary", use_container_width=True):
+        st.rerun()
+
+
+def set_sample_zip(sample_zip: str):
+    st.session_state["zip_input"] = sample_zip
+
 
 # ==========================================
 # 2. CACHED RESOURCE LOADING & DATABASE
@@ -66,6 +108,7 @@ def load_model(model_path: str):
     loaded_model.predict(warmup_df)
     return loaded_model
 
+
 @st.cache_data(show_spinner=False)
 def load_all_db_data(db_path: str):
     """Loads all data from SQLite into Pandas for the Spatial Arbitrage Engine."""
@@ -78,6 +121,7 @@ def load_all_db_data(db_path: str):
     if 'zip_code' in df.columns:
         df['zip_code'] = df['zip_code'].astype(str).str.zfill(5)
     return df
+
 
 @st.cache_data(show_spinner=False)
 def query_single_zip(db_path: str, zip_query: str):
@@ -94,6 +138,7 @@ def query_single_zip(db_path: str, zip_query: str):
         df['zip_code'] = df['zip_code'].astype(str).str.zfill(5)
     return df
 
+
 # ==========================================
 # 3. SPATIAL ARBITRAGE MATH ENGINE
 # ==========================================
@@ -103,6 +148,7 @@ def calc_geo_distance_miles(lat1, lon1, lat2, lon2):
     lon1, lat1, lon2, lat2 = map(math.radians, [lon1, lat1, lon2, lat2])
     a = math.sin((lat2 - lat1)/2)**2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1)/2)**2
     return 2 * math.asin(math.sqrt(a)) * 3958.8
+
 
 def find_nearest_arbitrage_zip(df, target_row):
     target_zip = target_row['zip_code']
@@ -135,11 +181,13 @@ def find_nearest_arbitrage_zip(df, target_row):
 
     return target_row, "optimal"
 
+
 # ==========================================
 # 4. DETERMINISTIC TWIA SURCHARGE ENGINE
 # ==========================================
 def calculate_twia_surcharge(twia_flag, multiplier):
     return 125.0 * multiplier if twia_flag == 1 else 0.0
+
 
 # ==========================================
 # 4.5. EXECUTIVE PDF REPORT GENERATOR & AI
@@ -153,15 +201,15 @@ def generate_ai_narrative(city, total, food, utils, twia, is_optimal, alt_zip=No
         client = OpenAI(api_key=st.secrets["OPENAI_API_KEY"])
         
         base_prompt = f"""
-        Write a concise, 3-sentence executive summary for a living expense report in {city}.
+        Write a concise, 3-sentence executive summary for a ZipCost living expense report in {city}.
         The total {horizon_label.lower()} non-mortgage cost is ${total:,.2f}. 
         Groceries are ${food:,.2f}, Utilities are ${utils:,.2f}, and Coastal Insurance is ${twia:,.2f}.
         Keep it professional, analytical, and mention if the coastal insurance is a significant burden. 
         """
         if not is_optimal:
-             base_prompt += f"Also explicitly mention that migrating to nearby ZIP {alt_zip} ({alt_city}) would lower total non-mortgage costs to ${alt_total:,.2f}. Do not use bullet points or welcome greetings."
+            base_prompt += f"Also explicitly mention that migrating to nearby ZIP {alt_zip} ({alt_city}) would lower total non-mortgage costs to ${alt_total:,.2f}. Do not use bullet points or welcome greetings."
         else:
-             base_prompt += "Also state that this is an optimal governance zone with no recommended arbitrage migrations. Do not use bullet points or welcome greetings."
+            base_prompt += "Also state that this is an optimal governance zone with no recommended arbitrage migrations. Do not use bullet points or welcome greetings."
 
         response = client.chat.completions.create(
             model="gpt-4o-mini",
@@ -172,6 +220,7 @@ def generate_ai_narrative(city, total, food, utils, twia, is_optimal, alt_zip=No
         return response.choices[0].message.content.strip()
     except Exception as e:
         return f"AI Summary unavailable at this time. (Error: {e})"
+
 
 def generate_pdf_report(zip_code, city, archetype, pop_growth, total_cost, food, utils, twia, hoa, 
                         is_optimal, alt_zip, alt_city, alt_total, alt_food, alt_utils, alt_twia, alt_hoa, ai_summary="", horizon_label="Monthly"):
@@ -186,7 +235,7 @@ def generate_pdf_report(zip_code, city, archetype, pop_growth, total_cost, food,
     
     p.setFillColorRGB(1, 1, 1) 
     p.setFont("Helvetica-Bold", 22)
-    p.drawString(40, height - 45, "Non-Mortgage Living Expense Estimate")
+    p.drawString(40, height - 45, "ZipCost | Non-Mortgage Living Expense Estimate")
     
     p.setFont("Helvetica", 12)
     p.setFillColorRGB(0.7, 0.8, 0.9) 
@@ -332,19 +381,28 @@ def generate_pdf_report(zip_code, city, archetype, pop_growth, total_cost, food,
     p.setFont("Helvetica-Oblique", 8)
     p.setFillColorRGB(0.6, 0.6, 0.6)
     p.drawCentredString(width / 2, 40, "Note: This estimate relies on predictive machine learning models and spatial proximity math.")
-    p.drawCentredString(width / 2, 30, "Results should be used for informational planning purposes only. Generated by Living Expense Engine.")
+    p.drawCentredString(width / 2, 30, "Results should be used for informational planning purposes only. Generated by ZipCost.")
     
     p.showPage()
     p.save()
     buffer.seek(0)
     return buffer
 
+
 # ==========================================
 # 5. MAIN APPLICATION
 # ==========================================
 def main():
-    st.title("🏙️ Non-Mortgage Living Expense Estimation Engine")
-    st.markdown("### Harris, Fort Bend, and Galveston Counties")
+    # Show welcome lightbox once on initial page visit
+    if "welcome_seen" not in st.session_state:
+        st.session_state["welcome_seen"] = True
+        show_welcome_modal()
+
+    if "zip_input" not in st.session_state:
+        st.session_state["zip_input"] = ""
+
+    st.title("🏙️ ZipCost")
+    st.markdown("### Non-Mortgage Living Expense Estimator • Harris, Fort Bend, and Galveston Counties")
 
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))
     MODEL_FILENAME = os.path.join(BASE_DIR, "xgboost_cost_model.joblib")
@@ -359,7 +417,12 @@ def main():
 
     # --- UI SIDEBAR ---
     st.sidebar.header("1. Property Parameters")
-    zip_query = st.sidebar.text_input("Enter 5-Digit ZIP Code", value="77598", max_chars=5).strip()
+    zip_query = st.sidebar.text_input(
+        "Enter 5-Digit ZIP Code",
+        key="zip_input",
+        max_chars=5,
+        placeholder="e.g. 77598"
+    ).strip()
     sqft_input = st.sidebar.slider("Property Square Footage", min_value=800, max_value=4000, value=1500, step=50)
     occupants_input = st.sidebar.slider("Household Occupants", min_value=1, max_value=6, value=2)
 
@@ -381,6 +444,43 @@ def main():
     time_multiplier = 12 if view_mode == "Annualized ($/yr)" else 1
     is_monthly = (time_multiplier == 1)
     horizon_label = "Monthly" if is_monthly else "Annual"
+
+    # --- BLANK / INCOMPLETE ZIP STATE HANDLING ---
+    if not zip_query:
+        st.sidebar.markdown("---")
+        st.sidebar.header("4. ZIP Classification Profile")
+        st.sidebar.caption("Enter a 5-digit ZIP code above to view local utility and governance details.")
+
+        st.markdown("---")
+        st.info("👈 **Get Started:** Enter a 5-digit ZIP code from **Harris, Fort Bend, or Galveston County** in the sidebar to generate a localized non-mortgage living expense breakdown.")
+        st.markdown("#### Quick-Start Sample ZIP Codes")
+        s_col1, s_col2, s_col3 = st.columns(3)
+        with s_col1:
+            st.button(
+                "🏙️ 77598 — Webster (Urban Core)",
+                on_click=set_sample_zip,
+                args=("77598",),
+                use_container_width=True
+            )
+        with s_col2:
+            st.button(
+                "🏘️ 77494 — Katy (Suburban MUD)",
+                on_click=set_sample_zip,
+                args=("77494",),
+                use_container_width=True
+            )
+        with s_col3:
+            st.button(
+                "🌊 77550 — Galveston (Coastal TWIA)",
+                on_click=set_sample_zip,
+                args=("77550",),
+                use_container_width=True
+            )
+        st.stop()
+
+    if len(zip_query) < 5 or not zip_query.isdigit():
+        st.warning("Please enter a valid 5-digit numeric ZIP code (e.g., `77598`, `77494`, or `77550`).")
+        st.stop()
 
     # --- SQL DATABASE LOOKUP PIPELINE ---
     selected_row = query_single_zip(DB_FILENAME, zip_query)
@@ -482,7 +582,7 @@ def main():
     
     alt_total_cost = alt_pred_food + alt_pred_utils + alt_pred_hoa + alt_pred_twia
 
-    # --- PDF EXPORT COMPONENT (AI ENHANCED) - MOVED TO SIDEBAR ---
+    # --- PDF EXPORT COMPONENT (AI ENHANCED) ---
     st.sidebar.markdown("---")
     st.sidebar.header("5. Export Component")
     if st.sidebar.button("📄 Generate Executive Report PDF"):
@@ -503,7 +603,7 @@ def main():
             st.sidebar.download_button(
                 label="📥 Download PDF",
                 data=pdf_buffer,
-                file_name=f"AI_Expense_Report_{zip_query}.pdf",
+                file_name=f"ZipCost_Expense_Report_{zip_query}.pdf",
                 mime="application/pdf",
                 use_container_width=True
             )
@@ -915,7 +1015,7 @@ def main():
     with tab5:
         st.header("🧠 AI Architecture & Framework")
         st.markdown("""
-        The **Living Expense Estimation Engine** combines non-linear Machine Learning, Explainable AI (XAI), Spatial Proximity Analytics, 
+        **ZipCost** combines non-linear Machine Learning, Explainable AI (XAI), Spatial Proximity Analytics, 
         and Generative AI summarization to deliver precise, audit-defensible non-mortgage living cost predictions across Harris, Fort Bend, and Galveston Counties.
         """)
         st.divider()
@@ -999,6 +1099,7 @@ def main():
         * **Coastal Windstorm Surcharges (TWIA):** Calculated deterministically ($125/mo policy surcharge) directly from Texas Department of Insurance (TDI) eligibility boundaries.
         * **USDA Grocery Tiers:** Scaled using official USDA economy-of-scale formulas based on the selected household budget profile (Thrifty, Low-Cost, Moderate, Liberal).
         """)
+
 
 if __name__ == "__main__":
     main()
