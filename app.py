@@ -22,6 +22,24 @@ st.set_page_config(
 
 st.markdown("""
     <style>
+    /* Softer whitish-gray surface in Light Mode only (leaves Dark Mode untouched) */
+    @container style(--background-color: #ffffff) or style(--background-color: rgb(255, 255, 255)) {
+        .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stHeader"] {
+            background-color: #F3F4F6 !important;
+        }
+
+        [data-testid="stSidebar"],
+        [data-testid="stSidebar"] > div:first-child {
+            background-color: #E8EAEE !important;
+        }
+
+        div[data-testid="stMetric"] {
+            background-color: #FAFBFD !important;
+        }
+    }
+
     /* Dead-center, compact, responsive welcome lightbox */
     div[data-testid="stDialog"] div[data-baseweb="modal"] {
         display: flex !important;
@@ -457,6 +475,8 @@ def main():
         max_chars=5,
         placeholder="e.g. 77598"
     ).strip()
+    search_zip_clicked = st.sidebar.button("🔍 Search ZIP", use_container_width=True)
+
     sqft_input = st.sidebar.slider("Property Square Footage", min_value=800, max_value=4000, value=1500, step=50)
     occupants_input = st.sidebar.slider("Household Occupants", min_value=1, max_value=6, value=2)
 
@@ -481,12 +501,15 @@ def main():
 
     # --- BLANK / INCOMPLETE ZIP STATE HANDLING ---
     if not zip_query:
+        if search_zip_clicked:
+            st.sidebar.warning("Please enter a 5-digit ZIP code above before clicking Search.")
+
         st.sidebar.markdown("---")
         st.sidebar.header("4. ZIP Classification Profile")
         st.sidebar.caption("Enter a 5-digit ZIP code above to view local utility and governance details.")
 
         st.markdown("---")
-        st.info("👈 **Get Started:** Enter a 5-digit ZIP code from **Harris, Fort Bend, or Galveston County** in the sidebar to generate a localized non-mortgage living expense breakdown.")
+        st.info("👈 **Get Started:** Enter a 5-digit ZIP code from **Harris, Fort Bend, or Galveston County** in the sidebar and click **Search ZIP** to generate a localized non-mortgage living expense breakdown.")
         st.markdown("#### Quick-Start Sample ZIP Codes")
         s_col1, s_col2, s_col3 = st.columns(3)
         with s_col1:
