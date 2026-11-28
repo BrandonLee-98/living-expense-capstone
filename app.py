@@ -22,8 +22,25 @@ st.set_page_config(
 
 st.markdown("""
     <style>
-    .stApp { background-color: #0E1117; color: #E2E8F0; }
-    .stSidebar { background-color: #1A202C; }
+    /* Center navigation tabs horizontally */
+    div[data-testid="stTabs"] div[data-baseweb="tab-list"] {
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 1.25rem;
+    }
+
+    div[data-testid="stTabs"] button[data-baseweb="tab"] p {
+        font-size: 0.98rem;
+        font-weight: 600;
+    }
+
+    /* Theme-adaptive KPI metric cards (high contrast in both Light & Dark mode) */
+    div[data-testid="stMetric"] {
+        background-color: var(--secondary-background-color);
+        border: 1px solid rgba(128, 128, 128, 0.25);
+        border-radius: 10px;
+        padding: 0.85rem 1rem;
+    }
     </style>
 """, unsafe_allow_html=True)
 
