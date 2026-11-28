@@ -1,11 +1,8 @@
 import os
-import time
 import joblib
 import pandas as pd
 import numpy as np
 import streamlit as st
-import shap
-import matplotlib.pyplot as plt
 import math
 import sqlite3
 import io
@@ -79,22 +76,6 @@ def query_single_zip(db_path: str, zip_query: str):
     if not df.empty and 'zip_code' in df.columns:
         df['zip_code'] = df['zip_code'].astype(str).str.zfill(5)
     return df
-
-# --- HELPER: ROBUST IMAGE LOADER FOR ML TAB ---
-def render_image(filename: str, caption: str, base_dir: str):
-    """Searches common directories for the image and renders it, or shows an explicit error."""
-    search_paths = [
-        os.path.join(base_dir, filename),                                    
-        os.path.join(base_dir, "figures", filename),                 
-        os.path.join(base_dir, "extracted_figures", "figures", filename) 
-    ]
-    
-    for path in search_paths:
-        if os.path.exists(path):
-            st.image(path, caption=caption)
-            return
-            
-    st.error(f"⚠️ **Image Missing:** Could not find `{filename}`. Please place this image in the same folder as `app.py` or inside a `figures` folder.")
 
 # ==========================================
 # 3. SPATIAL ARBITRAGE MATH ENGINE
@@ -533,15 +514,12 @@ def main():
     st.markdown("---")
 
     # --- DEEP DIVE TABS ---
-    tab1, tab2, tab3, tab6, tab4, tab5, tab7, tab8 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5 = st.tabs([
         "💰 Itemized Breakdown & Comparison",
         "🌊 Flood & MUD Risk",
         "⚡ Utility Grid Detail",
         "🎯 Budget Recommender",
-        "📊 ML Explainability & Diagnostics",
-        "🗺️ Project Execution Roadmap",
-        "🧠 AI Architecture & Framework",
-        "🧪 Live System Diagnostics"
+        "🧠 AI Architecture & Framework"
     ])
 
     with tab1:
@@ -847,7 +825,7 @@ def main():
             st.markdown(f"- **Base Monthly Fee:** `${float(data.get('gas_base_monthly_fee', 0.0)):.2f}`")
             st.markdown(f"- **Distribution Charge per CCF:** `${float(data.get('gas_distribution_rate_per_ccf', 0.0)):.4f}`")
 
-    with tab6:
+    with tab4:
         st.subheader("Regional Budget Recommender")
         st.markdown(f"Find alternative ZIP codes within a specific radius of **{zip_query} ({city_name})** that fit your maximum occupancy budget.")
         
@@ -917,153 +895,7 @@ def main():
                         res_df['Straight-Line Distance (mi)'] = res_df['Straight-Line Distance (mi)'].apply(lambda x: f"{x:.1f}")
                         st.dataframe(res_df, use_container_width=True, hide_index=True)
 
-    with tab4:
-        st.header("📊 ML Explainability & Diagnostics")
-        st.markdown("""
-        Welcome to the **"Under the Hood"** section of the engine. Here, we decode the XGBoost model's decision-making 
-        process using SHapley Additive exPlanations (SHAP) and evaluate its statistical accuracy against our simulated testing dataset.
-        """)
-        st.divider()
-
-        st.subheader("1. Household Evaluation Matrix & Baseline Analysis")
-        st.markdown("""
-        **Household Evaluation Matrix (Scenario Breakdown)**
-        * **What it tracks:** A testing dataset of 2,790 simulated household scenarios combining 279 unique ZIP codes with random variations of home sizes (800 to 4,000 sqft) and household sizes (1 to 6 occupants). 
-        * **What it means:** This provides a statistical breakdown that confirms the simulated parameters worked exactly as intended. It demonstrates how the engine behaves across a wide spectrum of realistic living situations to ensure accurate testing.
-        """)
-
-        matrix_data = {
-            "Feature": ["sqft", "occupants", "pct_area_100yr_flood", "twia_mandatory", 
-                        "water_mud_flag", "houston_cpi_food_scalar", "effective_tax_rate_pct", "five_year_pop_growth_pct"],
-            "mean": ["2399.350", "3.496", "4.265", "0.097", "0.294", "1.045", "2.378", "10.862"],
-            "std": ["927.335", "1.701", "9.309", "0.296", "0.456", "0.000", "0.394", "58.923"],
-            "min": ["801.000", "1.000", "1.000", "0.000", "0.000", "1.045", "2.130", "-33.330"],
-            "max": ["3999.000", "6.000", "42.000", "1.000", "1.000", "1.045", "3.170", "871.700"]
-        }
-        
-        st.table(pd.DataFrame(matrix_data))
-
-        st.markdown("""
-        *Baseline Intercepts established by the model:*
-        * **Food Cost:** 1,314.46 USD
-        * **HOA / Maintenance:** 207.06 USD
-        * **Electricity:** 85.66 USD
-        * **Water:** 75.25 USD
-        * **Natural Gas:** 24.25 USD
-        """)
-        st.divider()
-
-        st.subheader("2. Feature Impact Chart (Beeswarm Plot)")
-        st.markdown("""
-        * **What it tracks:** An explainability matrix that calculates exactly how much each individual feature influences the predicted expenses.
-        * **What it means:** These charts provide a clear visual guide to how the model makes decisions. It shows exactly how much a specific feature (like a high number of occupants) adds or subtracts from the baseline monthly costs to generate your final custom estimate.
-        """)
-        render_image("shap_importance_all_targets.png", "Global Feature Importance Across All 5 Cost Targets", BASE_DIR)
-        
-        col_b1, col_b2 = st.columns(2)
-        with col_b1:
-            render_image("shap_beeswarm_food.png", "Food Cost SHAP Beeswarm", BASE_DIR)
-            render_image("shap_beeswarm_electricity.png", "Electricity SHAP Beeswarm", BASE_DIR)
-            render_image("shap_beeswarm_water.png", "Water SHAP Beeswarm", BASE_DIR)
-        with col_b2:
-            render_image("shap_beeswarm_gas.png", "Gas SHAP Beeswarm", BASE_DIR)
-            render_image("shap_beeswarm_hoa.png", "HOA / Maintenance SHAP Beeswarm", BASE_DIR)
-        st.divider()
-
-        st.subheader("3. Regression Metrics by Cost Target")
-        st.markdown("""
-        * **What it plots:** These three side-by-side bar charts act as our model's report card. They map out three key performance scores across all five of our cost categories (Food, Electricity, Water, Gas, and HOA): R² (overall accuracy), MAE (our average dollar mistake), and RMSE (our average mistake, but penalized more for larger errors).
-        * **What it means:** This shows at a glance what our model is good at. It visually proves that we are predicting Food, Water, Gas, and Electricity with incredible precision (tall R² bars near 1.0, and very short MAE/RMSE dollar bars). It also highlights that our HOA estimates are our weakest link, showing the highest average dollar error.
-        """)
-        render_image("metric_summary.png", "Regression Metrics by Cost Target (R², MAE, RMSE)", BASE_DIR)
-        st.divider()
-
-        st.subheader("4. Error Distribution Charts: Residual Distributions")
-        st.markdown("""
-        * **What it plots:** These five charts (histograms) look like bell curves and show the distribution of our errors. The horizontal axis represents the dollar amount we were off by, and the vertical axis (how tall the bars are) shows how many times we made that specific mistake.
-        * **What it means:** This shows the spread of our mistakes. A tall, skinny spike right at the zero mark means we are consistently accurate with very few outliers (which is exactly what we see for Food and Water). The HOA chart has a wider, flatter spread, showing that when we miss on an HOA prediction, we tend to miss by a wider dollar range.
-        """)
-        render_image("residual_histograms.png", "Residual Distributions Across All 5 Cost Targets", BASE_DIR)
-        st.divider()
-
-        st.subheader("5. Error & Residual Diagnostics")
-        st.markdown("""
-        **Actual vs. Predicted (The Blue Scatter Plots)**
-        * **What it plots:** For each cost category, we plotted the actual historical cost on the horizontal axis and our model's predicted cost on the vertical axis. We also drew a red dashed diagonal line straight through the middle, which represents a "perfect fit" where the prediction exactly matches the actual cost.
-        * **What it means:** We want our blue dots to hug that red line as tightly as possible. For Electricity and Gas, you can see a slight "staircase" effect, this is just a quirk of how our tree-based model groups square footage. For HOA, the dots are grouped in distinct streaks because actual HOA costs in our data are locked into three specific price tiers: 45 USD, 85 USD, and 275 USD.
-        
-        **Homoscedasticity Check (The Red Scatter Plots)**
-        * **What it plots:** This plots our predicted cost on the horizontal axis against our "residuals" (the exact dollar amount we were off by) on the vertical axis. A black dashed line runs across zero, representing a prediction with zero error.
-        * **What it means:** This chart checks if our model gets confused by more expensive homes. Ideally, we want the red dots scattered evenly both above and below the zero line, no matter how high the predicted cost gets. For Gas and Electricity, the errors are steady and flat across the board. However, for HOA, you will notice the errors spread out and get larger as the predictions increase, showing exactly where our model struggles with those higher-tier ZIP codes.
-        """)
-        
-        diag_tabs = st.tabs(["Groceries & Food", "Electricity", "Water", "Natural Gas", "HOA / Maintenance"])
-        with diag_tabs[0]:
-            render_image("diagnostics_food.png", "Food Cost Target Validation & Homoscedasticity Check", BASE_DIR)
-        with diag_tabs[1]:
-            render_image("diagnostics_electricity.png", "Electricity Target Validation & Homoscedasticity Check", BASE_DIR)
-        with diag_tabs[2]:
-            render_image("diagnostics_water.png", "Water Target Validation & Homoscedasticity Check", BASE_DIR)
-        with diag_tabs[3]:
-            render_image("diagnostics_gas.png", "Gas Target Validation & Homoscedasticity Check", BASE_DIR)
-        with diag_tabs[4]:
-            render_image("diagnostics_hoa.png", "HOA / Maintenance Target Validation & Homoscedasticity Check", BASE_DIR)
-        st.divider()
-
     with tab5:
-        st.subheader("Phase 04 Execution Roadmap: Working Prototype, Integration & Deployment")
-
-        with st.container():
-            col1, col2 = st.columns([1, 3])
-            with col1:
-                st.markdown("#### Week 11")
-                st.caption("Application Development & Component Engineering")
-                st.info("**Key Hurdle:** Migrating from flat CSV lookups to a parameterized SQLite backend while integrating external OpenAI API calls into dynamic PDF generation.")
-            with col2:
-                st.markdown("""
-                *   **Database Implementation:** Migrated regional tri-county housing and governance records into a structured SQLite database (`living_costs.db`) queried via parameterized SQL (`query_single_zip()`), preventing injection risks and accelerating single-ZIP lookups.
-                *   **API Development:** Integrated the OpenAI API (`gpt-4o-mini` via `generate_ai_narrative()`) to synthesize tailored 3-sentence executive cost summaries and arbitrage migration insights.
-                *   **Component Development:** Upgraded the ReportLab `generate_pdf_report()` engine with dynamic text-wrapping containers, zebra-striped breakdown tables, savings callout boxes, and in-memory `io.BytesIO()` streaming.
-                *   **UI Implementation:** Expanded the dashboard with sidebar export controls, the radius-based **Budget Recommender** tab, and comprehensive AI/XAI framework documentation.
-
-                **Contributors:** Brandon Matias & Taki Eddine Boubekri
-                """)
-            st.divider()
-
-        with st.container():
-            col1, col2 = st.columns([1, 3])
-            with col1:
-                st.markdown("#### Week 12")
-                st.caption("System Integration, Optimization & Testing")
-                st.info("**Key Hurdle:** Fortifying the app against malformed user inputs and directory shifts while locking ML inference latency securely under 150ms.")
-            with col2:
-                st.markdown("""
-                *   **Performance Optimization:** Applied Streamlit's `@st.cache_resource` and `@st.cache_data` decorators strictly to the `.joblib` XGBoost model load and SQLite database ingestion, ensuring sub-150ms inference latency.
-                *   **Bug Fixing & Edge-Case Hardening:** Added graceful handling for non-numeric or unmapped ZIP inputs (`st.stop()` validation) and built a multi-path fallback loader (`render_image()`) so SHAP diagnostic plots render regardless of launch directory.
-                *   **Automated Unit & Integration Testing (`pytest`):** Authored `test_app.py` and an interactive **Live System Diagnostics** tab (`Tab 8`) to verify Haversine Great-Circle distance math, deterministic TWIA $125/mo coastal surcharges, and spatial arbitrage routing.
-                *   **End-to-End Integration:** Validated seamless data flow across SQLite queries, multi-output XGBoost inference, spatial filtering, OpenAI summarization, and ReportLab PDF exports.
-
-                **Contributors:** Jonah Joseph, Khadijah Patience & Brandon Matias
-                """)
-            st.divider()
-
-        with st.container():
-            col1, col2 = st.columns([1, 3])
-            with col1:
-                st.markdown("#### Week 13")
-                st.caption("Deployment Preparation & Final Deliverables")
-                st.info("**Key Hurdle:** Configuring cloud environment secrets and packaging a self-contained, reproducible MVP deliverable for live demonstration.")
-            with col2:
-                st.markdown("""
-                *   **Deployment Environment Setup:** Deployed the production prototype to Streamlit Community Cloud with automated GitHub CI/CD pipelines and encrypted `OPENAI_API_KEY` secret management.
-                *   **System Documentation Finalized:** Completed comprehensive repository documentation (`README.md`, `requirements.txt`, and in-app XAI explainability guides) for full audit transparency.
-                *   **Demonstration & Deliverable Packaging:** Prepared the live "Glass Box" walkthrough and packaged all production source code, SQLite database, serialized model artifacts, and `pytest` suites into the final Phase 04 submission archive.
-
-                **Contributors:** Brandon Matias, Khadijah Patience, Jonah Joseph & Taki Eddine Boubekri
-                """)
-            st.divider()
-
-    with tab7:
         st.header("🧠 AI Architecture & Framework")
         st.markdown("""
         The **Living Expense Estimation Engine** combines non-linear Machine Learning, Explainable AI (XAI), Spatial Proximity Analytics, 
@@ -1098,7 +930,7 @@ def main():
             SHAP (SHapley Additive exPlanations)  
             
             **Where It Operates:**  
-            `📊 ML Explainability & Diagnostics` Tab
+            Model Training & Feature Importance Pipeline
             """)
         with col_xai2:
             st.markdown("""
@@ -1116,7 +948,7 @@ def main():
             Spatial Proximity Engine (Haversine Distance Math)  
             
             **Where It Operates:**  
-            `💰 Comparison` & `🎯 Budget Recommender` Tabs
+            `💰 Itemized Breakdown & Comparison` & `🎯 Budget Recommender` Tabs
             """)
         with col_geo2:
             st.markdown("""
@@ -1151,179 +983,5 @@ def main():
         * **USDA Grocery Tiers:** Scaled using official USDA economy-of-scale formulas based on the selected household budget profile (Thrifty, Low-Cost, Moderate, Liberal).
         """)
 
-    with tab8:
-        st.header("🧪 Live System Diagnostics & Automated Verification Suite")
-        st.markdown("""
-        Unlike static mockups, this diagnostic suite executes live Python `assert` statements and wall-clock latency benchmarks 
-        directly against our production functions, SQLite database (`living_costs.db`), and serialized XGBoost model (`xgboost_cost_model.joblib`).
-        """)
-        st.divider()
-        
-        if st.button("▶️ Execute Live Unit, Integration & Edge-Case Suite", use_container_width=True):
-            audit_records = []
-            all_passed = True
-
-            # --- TEST 1: HAVERSINE SPATIAL MATH (UNIT TEST) ---
-            with st.status("1/5 Unit Test: Haversine Great-Circle Spatial Math...", expanded=True) as s1:
-                t0 = time.perf_counter()
-                try:
-                    dist_hou_dal = calc_geo_distance_miles(29.7604, -95.3698, 32.7767, -96.7970)
-                    dist_identity = calc_geo_distance_miles(29.7604, -95.3698, 29.7604, -95.3698)
-                    assert 220.0 < dist_hou_dal < 230.0, f"Expected ~224.8 mi, got {dist_hou_dal}"
-                    assert dist_identity == 0.0, f"Expected 0.0 mi, got {dist_identity}"
-                    ms = (time.perf_counter() - t0) * 1000
-                    st.write(f"**Inputs:** Houston `(29.7604, -95.3698)` → Dallas `(32.7767, -96.7970)` & Identity check")
-                    st.write(f"**Actual Output:** `{dist_hou_dal:.4f} miles` | Identity: `{dist_identity:.1f} miles` (`{ms:.2f} ms`)")
-                    st.caption("**What this proves:** Uses a known Houston-to-Dallas coordinate benchmark (224.80 straight-line miles) to verify our spherical distance math returns accurate miles before scanning local tri-county ZIP codes.")
-                    s1.update(label=f"1/5 Spatial Math Unit Test: PASSED ({ms:.2f} ms)", state="complete")
-                    audit_records.append(("Unit: Spatial Math", "calc_geo_distance_miles()", "Houston → Dallas coords", "220 < dist < 230 & id == 0", f"{dist_hou_dal:.2f} mi / {dist_identity:.1f} mi", f"{ms:.2f} ms", "PASSED"))
-                except AssertionError as e:
-                    all_passed = False
-                    s1.update(label=f"1/5 Spatial Math Unit Test: FAILED ({e})", state="error")
-                    audit_records.append(("Unit: Spatial Math", "calc_geo_distance_miles()", "Houston → Dallas coords", "220 < dist < 230", str(e), "N/A", "FAILED"))
-
-            # --- TEST 2: DETERMINISTIC TWIA REGULATORY GOVERNANCE (UNIT TEST) ---
-            with st.status("2/5 Unit Test: Deterministic TWIA Surcharge Rules...", expanded=True) as s2:
-                t0 = time.perf_counter()
-                try:
-                    t_month = calculate_twia_surcharge(twia_flag=1, multiplier=1)
-                    t_annual = calculate_twia_surcharge(twia_flag=1, multiplier=12)
-                    t_inland = calculate_twia_surcharge(twia_flag=0, multiplier=1)
-                    assert t_month == 125.0, f"Expected 125.0, got {t_month}"
-                    assert t_annual == 1500.0, f"Expected 1500.0, got {t_annual}"
-                    assert t_inland == 0.0, f"Expected 0.0, got {t_inland}"
-                    ms = (time.perf_counter() - t0) * 1000
-                    st.write("**Inputs:** `twia_flag=1 (mult=1)`, `twia_flag=1 (mult=12)`, `twia_flag=0 (mult=1)`")
-                    st.write(f"**Actual Output:** `${t_month:.2f}/mo` | `${t_annual:,.2f}/yr` | `${t_inland:.2f}` inland (`{ms:.2f} ms`)")
-                    st.caption("**What this proves:** Guarantees coastal windstorm insurance is strictly enforced at $125/mo ($1,500/yr) in coastal zones and $0.00 inland.")
-                    s2.update(label=f"2/5 TWIA Regulatory Unit Test: PASSED ({ms:.2f} ms)", state="complete")
-                    audit_records.append(("Unit: TWIA Rules", "calculate_twia_surcharge()", "flags=(1, 1, 0), mult=(1, 12, 1)", "== (125.0, 1500.0, 0.0)", f"${t_month:.0f} / ${t_annual:.0f} / ${t_inland:.0f}", f"{ms:.2f} ms", "PASSED"))
-                except AssertionError as e:
-                    all_passed = False
-                    s2.update(label=f"2/5 TWIA Regulatory Unit Test: FAILED ({e})", state="error")
-                    audit_records.append(("Unit: TWIA Rules", "calculate_twia_surcharge()", "flags=(1, 1, 0)", "== (125.0, 1500.0, 0.0)", str(e), "N/A", "FAILED"))
-
-            # --- TEST 3: LIVE SQLITE ARBITRAGE ROUTING (INTEGRATION TEST) ---
-            with st.status("3/5 Integration Test: Live SQLite Arbitrage Routing...", expanded=True) as s3:
-                t0 = time.perf_counter()
-                try:
-                    coastal_sample = df[df['twia_mandatory'] == 1].iloc[0]
-                    src_zip = coastal_sample['zip_code']
-                    best_alt, arb_type = find_nearest_arbitrage_zip(df, coastal_sample)
-                    assert int(best_alt['twia_mandatory']) == 0, "Alternative ZIP still requires TWIA"
-                    assert int(best_alt['water_mud_flag']) == 0, "Alternative ZIP still carries MUD tax"
-                    assert arb_type == "cost_governance", f"Unexpected routing reason: {arb_type}"
-                    ms = (time.perf_counter() - t0) * 1000
-                    st.write(f"**Inputs:** Live coastal DB record `ZIP {src_zip}` (`twia_mandatory=1`) scanned against all `{len(df)}` SQLite ZIP records")
-                    st.write(f"**Actual Output:** Routed to `ZIP {best_alt['zip_code']} ({best_alt.get('city_name', 'N/A')})` | Reason: `{arb_type}` (`{ms:.2f} ms`)")
-                    st.caption("**What this proves:** Verifies the spatial engine scans all regional SQLite ZIP codes and routes a high-cost coastal ZIP to the nearest surcharge-free ZIP.")
-                    s3.update(label=f"3/5 Live Arbitrage Integration Test: PASSED ({ms:.2f} ms)", state="complete")
-                    audit_records.append(("Integration: Arbitrage", "find_nearest_arbitrage_zip()", f"Live DB ZIP {src_zip} (TWIA=1)", "alt.TWIA==0 & alt.MUD==0", f"ZIP {best_alt['zip_code']} ({arb_type})", f"{ms:.2f} ms", "PASSED"))
-                except AssertionError as e:
-                    all_passed = False
-                    s3.update(label=f"3/5 Live Arbitrage Integration Test: FAILED ({e})", state="error")
-                    audit_records.append(("Integration: Arbitrage", "find_nearest_arbitrage_zip()", "Live coastal ZIP", "alt.TWIA==0 & alt.MUD==0", str(e), "N/A", "FAILED"))
-
-            # --- TEST 4: END-TO-END SQLITE + XGBOOST LATENCY BENCHMARK (SYSTEM TEST) ---
-            with st.status(f"4/5 System Performance Test: Live SQLite Query (ZIP {zip_query}) + XGBoost Inference (<150ms)...", expanded=True) as s4:
-                t0 = time.perf_counter()
-                try:
-                    bench_df = query_single_zip(DB_FILENAME, zip_query)
-                    assert not bench_df.empty, f"SQLite query returned empty for active ZIP {zip_query}"
-                    b_row = bench_df.iloc[0]
-                    bench_input = pd.DataFrame([{
-                        'sqft': sqft_input,
-                        'occupants': occupants_input,
-                        'pct_area_100yr_flood': float(b_row['pct_area_100yr_flood']),
-                        'twia_mandatory': int(b_row['twia_mandatory']),
-                        'water_mud_flag': int(b_row['water_mud_flag']),
-                        'houston_cpi_food_scalar': float(b_row['houston_cpi_food_scalar']),
-                        'effective_tax_rate_pct': float(b_row['effective_tax_rate_pct']),
-                        'five_year_pop_growth_pct': float(b_row['five_year_pop_growth_pct'])
-                    }])[expected_features]
-                    raw_preds = model.predict(bench_input)[0]
-                    ms = (time.perf_counter() - t0) * 1000
-                    assert len(raw_preds) == 5, f"Expected 5 target outputs, got {len(raw_preds)}"
-                    assert all(val >= 0 for val in raw_preds), f"Negative prediction detected: {raw_preds}"
-                    assert ms < 150.0, f"Inference latency {ms:.2f}ms exceeded 150ms threshold"
-                    st.write(f"**Inputs:** Parameterized SQLite lookup `ZIP {zip_query}` + 8-feature tensor (`{sqft_input} sqft`, `{occupants_input} occ`) → `model.predict()`")
-                    st.write(f"**Actual Output:** 5 targets `[Food=${raw_preds[0]:.2f}, Elec=${raw_preds[1]:.2f}, Water=${raw_preds[2]:.2f}, Gas=${raw_preds[3]:.2f}, HOA=${raw_preds[4]:.2f}]` in **`{ms:.2f} ms`** (Threshold: `< 150.00 ms`)")
-                    st.caption("**What this proves:** Confirms `@st.cache_data` and `@st.cache_resource` keep live SQLite lookup + 5-target XGBoost prediction for your selected ZIP under our 150ms target.")
-                    s4.update(label=f"4/5 End-to-End Inference & Latency (<150ms): PASSED ({ms:.2f} ms)", state="complete")
-                    audit_records.append(("System: E2E Latency", "query_single_zip + model.predict", f"ZIP {zip_query}, {sqft_input}sqft, {occupants_input} occ", "len==5, vals>=0, ms<150", f"5 targets in {ms:.2f} ms", f"{ms:.2f} ms", "PASSED"))
-                except AssertionError as e:
-                    all_passed = False
-                    s4.update(label=f"4/5 End-to-End Inference & Latency: FAILED ({e})", state="error")
-                    audit_records.append(("System: E2E Latency", "query_single_zip + model.predict", f"ZIP {zip_query}", "ms < 150.0", str(e), "N/A", "FAILED"))
-
-            # --- TEST 5: EDGE-CASE SANITIZATION & ASSET INTEGRITY (BUG FIX VERIFICATION) ---
-            with st.status("5/5 Edge-Case & Asset Verification: Malformed Input & SHAP Files...", expanded=True) as s5:
-                t0 = time.perf_counter()
-                try:
-                    bad_zip_df = query_single_zip(DB_FILENAME, "ABCDE")
-                    assert bad_zip_df.empty, "Non-numeric ZIP 'ABCDE' should return empty DataFrame cleanly"
-                    shap_path_found = any(
-                        os.path.exists(p) for p in [
-                            os.path.join(BASE_DIR, "shap_importance_all_targets.png"),
-                            os.path.join(BASE_DIR, "figures", "shap_importance_all_targets.png"),
-                            os.path.join(BASE_DIR, "extracted_figures", "figures", "shap_importance_all_targets.png")
-                        ]
-                    )
-                    assert shap_path_found, "Primary SHAP diagnostic asset missing from all fallback paths"
-                    ms = (time.perf_counter() - t0) * 1000
-                    st.write("**Inputs:** Malformed ZIP `'ABCDE'` → `query_single_zip()` & Multi-directory scan for `shap_importance_all_targets.png`")
-                    st.write(f"**Actual Output:** Empty DataFrame returned safely (`rows=0`, zero SQL exceptions) | SHAP asset verified (`{ms:.2f} ms`)")
-                    st.caption("**What this proves:** Validates our Week 12 bug fixes—letters in the ZIP input fail gracefully without crashing, and SHAP diagnostic images resolve properly.")
-                    s5.update(label=f"5/5 Edge-Case & Asset Integrity: PASSED ({ms:.2f} ms)", state="complete")
-                    audit_records.append(("Edge-Case: Sanitization", "query_single_zip('ABCDE')", "Non-numeric string 'ABCDE'", "df.empty & SHAP exists", "0 rows (safe), SHAP found", f"{ms:.2f} ms", "PASSED"))
-                except AssertionError as e:
-                    all_passed = False
-                    s5.update(label=f"5/5 Edge-Case & Asset Integrity: FAILED ({e})", state="error")
-                    audit_records.append(("Edge-Case: Sanitization", "query_single_zip('ABCDE')", "Non-numeric string 'ABCDE'", "df.empty & SHAP exists", str(e), "N/A", "FAILED"))
-
-            st.divider()
-            st.subheader("📋 Live Diagnostic Audit Log")
-            audit_df = pd.DataFrame(
-                audit_records,
-                columns=["Test Layer", "Target Function", "Input Payload", "Assertion Rule", "Actual Output", "Latency", "Status"]
-            )
-            st.dataframe(audit_df, use_container_width=True, hide_index=True)
-            st.caption(
-                "**How to Read This Log:** Each row records a live Python `assert` test executed when you clicked the button above. "
-                "**Test 1** checks straight-line spherical math using a Houston-to-Dallas reference check (`224.80 mi`). "
-                "**Test 2** enforces the `$125/mo` coastal TWIA rule. **Test 3** scans all 279 SQLite ZIP records to verify coastal-to-inland arbitrage routing. "
-                f"**Test 4** benchmarks live SQLite + XGBoost prediction speed for your active ZIP `{zip_query}` against our `<150 ms` requirement. "
-                "**Test 5** verifies graceful handling of malformed text inputs (`'ABCDE'`) and SHAP chart availability."
-            )
-
-            with st.expander("🔍 Inspect Executed Python Assertions (Code Transparency)"):
-                st.code(f"""
-# 1. Haversine Spatial Math (Houston -> Dallas Control Check)
-assert 220.0 < calc_geo_distance_miles(29.7604, -95.3698, 32.7767, -96.7970) < 230.0
-assert calc_geo_distance_miles(29.7604, -95.3698, 29.7604, -95.3698) == 0.0
-
-# 2. Deterministic TWIA Governance
-assert calculate_twia_surcharge(twia_flag=1, multiplier=1) == 125.0
-assert calculate_twia_surcharge(twia_flag=1, multiplier=12) == 1500.0
-assert calculate_twia_surcharge(twia_flag=0, multiplier=1) == 0.0
-
-# 3. Live SQLite Spatial Arbitrage Routing
-best_alt, arb_type = find_nearest_arbitrage_zip(df, coastal_sample)
-assert int(best_alt['twia_mandatory']) == 0 and int(best_alt['water_mud_flag']) == 0
-assert arb_type == "cost_governance"
-
-# 4. End-to-End SQLite + XGBoost Latency (< 150ms) for Active ZIP {zip_query}
-raw_preds = model.predict(bench_input)[0]
-assert len(raw_preds) == 5 and all(val >= 0 for val in raw_preds) and latency_ms < 150.0
-
-# 5. Edge-Case Input Sanitization & SHAP Asset Fallback
-assert query_single_zip(DB_FILENAME, "ABCDE").empty
-                """, language="python")
-
-            if all_passed:
-                st.success("🌟 ALL 5 LIVE UNIT, INTEGRATION & PERFORMANCE ASSERTIONS PASSED.")
-            else:
-                st.error("⚠️ ONE OR MORE SYSTEM ASSERTIONS FAILED. Review the audit log above.")
-            
 if __name__ == "__main__":
     main()
