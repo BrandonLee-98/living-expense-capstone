@@ -22,6 +22,85 @@ st.set_page_config(
 
 st.markdown("""
     <style>
+    :root {
+        --primary-color: #2563EB;
+    }
+
+    /* Dead-center, compact, responsive welcome lightbox */
+    div[data-testid="stDialog"] div[data-baseweb="modal"] {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 1rem !important;
+    }
+
+    div[data-testid="stDialog"] div[role="dialog"] {
+        width: min(92vw, 450px) !important;
+        max-width: 450px !important;
+        margin: auto !important;
+        border-radius: 14px !important;
+        border: 1px solid rgba(59, 130, 246, 0.25) !important;
+        box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35) !important;
+    }
+
+    /* Replace default Streamlit coral-red accents with clean Cobalt Blue */
+    button[kind="primary"],
+    div[data-testid="stBaseButton-primary"] > button {
+        background-color: #2563EB !important;
+        border-color: #2563EB !important;
+        color: #FFFFFF !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+        transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    button[kind="primary"]:hover,
+    div[data-testid="stBaseButton-primary"] > button:hover {
+        background-color: #1D4ED8 !important;
+        border-color: #1D4ED8 !important;
+        color: #FFFFFF !important;
+    }
+
+    button[kind="secondary"]:hover,
+    div[data-testid="stBaseButton-secondary"] > button:hover {
+        border-color: #3B82F6 !important;
+        color: #3B82F6 !important;
+    }
+
+    /* Sliders, radios, toggles & input focus rings in Blue */
+    div[data-testid="stSlider"] div[role="slider"] {
+        background-color: #2563EB !important;
+        border-color: #2563EB !important;
+    }
+
+    div[data-testid="stSlider"] div[data-testid="stSliderThumbValue"] {
+        color: #3B82F6 !important;
+    }
+
+    div[data-testid="stSlider"] div[data-baseweb="slider"] > div > div > div {
+        background-color: #2563EB !important;
+    }
+
+    div[data-testid="stRadio"] input[type="radio"]:checked + div {
+        background-color: #2563EB !important;
+        border-color: #2563EB !important;
+    }
+
+    div[data-baseweb="radio"] > div:first-child {
+        border-color: #3B82F6 !important;
+    }
+
+    label[data-baseweb="checkbox"] input:checked + div {
+        background-color: #2563EB !important;
+        border-color: #2563EB !important;
+    }
+
+    div[data-baseweb="input"]:focus-within,
+    div[data-baseweb="select"] > div:focus-within {
+        border-color: #3B82F6 !important;
+        box-shadow: 0 0 0 1px #3B82F6 !important;
+    }
+
     /* Center navigation tabs across full main canvas */
     div[data-testid="stTabs"] {
         width: 100%;
@@ -51,6 +130,15 @@ st.markdown("""
         font-weight: 600;
     }
 
+    div[data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"],
+    div[data-testid="stTabs"] button[data-baseweb="tab"]:hover {
+        color: #3B82F6 !important;
+    }
+
+    div[data-testid="stTabs"] div[data-baseweb="tab-highlight"] {
+        background-color: #3B82F6 !important;
+    }
+
     /* Theme-adaptive KPI metric cards (high contrast in both Light & Dark mode) */
     div[data-testid="stMetric"] {
         background-color: var(--secondary-background-color);
@@ -65,20 +153,19 @@ st.markdown("""
 # ==========================================
 # 1.5. WELCOME LIGHTBOX MODAL
 # ==========================================
-@st.dialog("Welcome to ZipCost", width="large")
+@st.dialog("🏙️ Welcome to ZipCost", width="small")
 def show_welcome_modal():
+    st.markdown(
+        "Estimate monthly or annual **non-mortgage living expenses** across "
+        "**Harris, Fort Bend, and Galveston Counties**."
+    )
     st.markdown("""
-    **ZipCost** is an AI-powered **non-mortgage living expense estimator** built for **Harris, Fort Bend, and Galveston Counties**. 
-    Home affordability goes far beyond a monthly mortgage payment—local utility tariffs, Municipal Utility District (MUD) water taxes, and coastal windstorm rules can shift household costs by hundreds of dollars every month.
-
-    #### What You Can Do with ZipCost
-    * **💰 Localized Expense Modeling:** Estimate monthly or annualized costs for groceries, electricity, water, natural gas, optional HOA dues, and mandatory TWIA coastal surcharges tailored to your home size and household profile.
-    * **🧭 Spatial Arbitrage Discovery:** Automatically scan nearby ZIP codes using Haversine proximity math to identify lower-cost neighborhoods just miles away without MUD taxes or coastal surcharges.
-    * **📈 5-Year Inflation & Risk Projections:** Compare multi-year expense growth scenarios alongside FEMA flood claim history, 100-year floodplain exposure, and local grid operators.
-    * **📄 Executive PDF Briefings:** Generate downloadable executive reports combining deterministic ML calculations with AI-synthesized takeaways.
+    * **💰 Localized Costs:** Groceries, utilities, HOA, and TWIA coastal surcharges
+    * **🧭 Spatial Arbitrage:** Nearby lower-cost ZIPs without MUD taxes or coastal fees
+    * **📈 5-Year Outlook:** Inflation scenarios, flood risk, and PDF briefings
     """)
-    st.info("👈 **To begin:** Enter any 5-digit tri-county ZIP code in the left sidebar (or pick a quick-start sample ZIP on the main screen).")
-    if st.button("Launch ZipCost Estimator", type="primary", use_container_width=True):
+    st.caption("Enter any 5-digit tri-county ZIP code in the sidebar or pick a sample ZIP to begin.")
+    if st.button("Get Started", type="primary", use_container_width=True):
         st.rerun()
 
 
