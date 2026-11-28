@@ -22,10 +22,6 @@ st.set_page_config(
 
 st.markdown("""
     <style>
-    :root {
-        --primary-color: #2563EB;
-    }
-
     /* Dead-center, compact, responsive welcome lightbox */
     div[data-testid="stDialog"] div[data-baseweb="modal"] {
         display: flex !important;
@@ -39,13 +35,13 @@ st.markdown("""
         max-width: 450px !important;
         margin: auto !important;
         border-radius: 14px !important;
-        border: 1px solid rgba(59, 130, 246, 0.25) !important;
+        border: 1px solid rgba(128, 128, 128, 0.25) !important;
         box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35) !important;
     }
 
-    /* Replace default Streamlit coral-red accents with clean Cobalt Blue */
-    button[kind="primary"],
-    div[data-testid="stBaseButton-primary"] > button {
+    /* Style ONLY the welcome lightbox CTA button in Cobalt Blue */
+    div[data-testid="stDialog"] button[kind="primary"],
+    div[data-testid="stDialog"] div[data-testid="stBaseButton-primary"] > button {
         background-color: #2563EB !important;
         border-color: #2563EB !important;
         color: #FFFFFF !important;
@@ -54,51 +50,11 @@ st.markdown("""
         transition: background-color 0.2s ease, border-color 0.2s ease;
     }
 
-    button[kind="primary"]:hover,
-    div[data-testid="stBaseButton-primary"] > button:hover {
+    div[data-testid="stDialog"] button[kind="primary"]:hover,
+    div[data-testid="stDialog"] div[data-testid="stBaseButton-primary"] > button:hover {
         background-color: #1D4ED8 !important;
         border-color: #1D4ED8 !important;
         color: #FFFFFF !important;
-    }
-
-    button[kind="secondary"]:hover,
-    div[data-testid="stBaseButton-secondary"] > button:hover {
-        border-color: #3B82F6 !important;
-        color: #3B82F6 !important;
-    }
-
-    /* Sliders, radios, toggles & input focus rings in Blue */
-    div[data-testid="stSlider"] div[role="slider"] {
-        background-color: #2563EB !important;
-        border-color: #2563EB !important;
-    }
-
-    div[data-testid="stSlider"] div[data-testid="stSliderThumbValue"] {
-        color: #3B82F6 !important;
-    }
-
-    div[data-testid="stSlider"] div[data-baseweb="slider"] > div > div > div {
-        background-color: #2563EB !important;
-    }
-
-    div[data-testid="stRadio"] input[type="radio"]:checked + div {
-        background-color: #2563EB !important;
-        border-color: #2563EB !important;
-    }
-
-    div[data-baseweb="radio"] > div:first-child {
-        border-color: #3B82F6 !important;
-    }
-
-    label[data-baseweb="checkbox"] input:checked + div {
-        background-color: #2563EB !important;
-        border-color: #2563EB !important;
-    }
-
-    div[data-baseweb="input"]:focus-within,
-    div[data-baseweb="select"] > div:focus-within {
-        border-color: #3B82F6 !important;
-        box-shadow: 0 0 0 1px #3B82F6 !important;
     }
 
     /* Center navigation tabs across full main canvas */
@@ -128,15 +84,6 @@ st.markdown("""
     div[data-testid="stTabs"] button[data-baseweb="tab"] p {
         font-size: 0.98rem;
         font-weight: 600;
-    }
-
-    div[data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"],
-    div[data-testid="stTabs"] button[data-baseweb="tab"]:hover {
-        color: #3B82F6 !important;
-    }
-
-    div[data-testid="stTabs"] div[data-baseweb="tab-highlight"] {
-        background-color: #3B82F6 !important;
     }
 
     /* Theme-adaptive KPI metric cards (high contrast in both Light & Dark mode) */
