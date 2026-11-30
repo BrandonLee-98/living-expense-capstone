@@ -1,3 +1,5 @@
+[⬅️ Back to Main AI Capstone Repo](https://github.com/BrandonLee-98/ITAI-2277-AI-Capstone)
+
 # 🏙️ Non-Mortgage Living Expense Estimation Engine
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
